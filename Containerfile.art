@@ -230,6 +230,11 @@ COPY --from=build-python /opt/app-root/bin/dumb-init /usr/local/bin/dumb-init
 COPY --from=config-tool /opt/app-root/src/go/bin/config-tool /bin
 COPY --from=build-quaydir /quaydir $QUAYDIR
 
+# Ship bytecode for the Quay sources: the runtime uid cannot write
+# __pycache__ under $QUAYDIR, so every process would recompile them.
+# test_buildman.py is not valid Python 3 and tox ignores it.
+RUN python3 -m compileall -q -j0 -x 'buildman/test/test_buildman\.py$' "$QUAYDIR"
+
 RUN set -ex \
   ; chgrp -R 0 "$QUAYCONF" && chmod -R g=u "$QUAYCONF" \
   ;
