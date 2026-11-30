@@ -218,6 +218,11 @@ COPY --from=build-python /opt/app-root/bin /opt/app-root/bin
 COPY --from=config-tool /opt/app-root/src/go/bin/config-tool /bin
 COPY --from=build-quaydir /quaydir $QUAYDIR
 
+# Ship bytecode for the Quay sources: the runtime uid cannot write
+# __pycache__ under $QUAYDIR, so every process would recompile them.
+# test_buildman.py is not valid Python 3 and tox ignores it.
+RUN python3 -m compileall -q -j0 -x 'buildman/test/test_buildman\.py$' "$QUAYDIR"
+
 # Strip setuid/setgid bits — with allowPrivilegeEscalation: false these are
 # inert at runtime; removing them reduces scanner noise and attack surface.
 RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true

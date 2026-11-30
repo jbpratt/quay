@@ -229,6 +229,11 @@ RUN set -ex \
   ; chgrp -R 0 "$QUAYCONF" && chmod -R g=u "$QUAYCONF" \
   ;
 
+# Ship bytecode for the Quay sources: the runtime uid cannot write
+# __pycache__ under $QUAYDIR, so every process would recompile them.
+# test_buildman.py is not valid Python 3 and tox ignores it.
+RUN python3 -m compileall -q -j0 -x 'buildman/test/test_buildman\.py$' "$QUAYDIR"
+
 # Strip setuid/setgid bits — with allowPrivilegeEscalation: false these are
 # inert at runtime; removing them reduces scanner noise and attack surface.
 RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} + 2>/dev/null || true
