@@ -10,8 +10,12 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "../"))
 
 import logging
 
+from util.gevent_psycopg import register_gevent_wait_callback
 from util.log import logfile_path
 from util.workers import get_worker_connections_count, get_worker_count
+
+# Before preload_app imports the app and anything opens a DB connection.
+register_gevent_wait_callback()
 
 logconfig = logfile_path(debug=False)
 bind = "unix:/tmp/gunicorn_registry.sock"
