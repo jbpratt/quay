@@ -72,6 +72,15 @@ test.describe('Repository Delete', {tag: ['@repository']}, () => {
       .getByTestId('delete-repository-confirm-input')
       .fill(repo.fullName);
 
+    // Wait for the deleted repo's namespace list response: the list fetches
+    // one page per namespace and renders as soon as the first arrives.
+    const repoListLoaded = authenticatedPage.waitForResponse(
+      (resp) =>
+        resp.url().includes('/api/v1/repository?') &&
+        resp.url().includes(`namespace=${repo.namespace}`) &&
+        resp.request().method() === 'GET',
+    );
+
     // Click Delete button in modal
     await authenticatedPage
       .getByTestId('delete-repository-confirm-btn')
@@ -79,13 +88,19 @@ test.describe('Repository Delete', {tag: ['@repository']}, () => {
 
     // Verify redirect to repository list
     await expect(authenticatedPage).toHaveURL('/repository');
+    await expect(
+      authenticatedPage.getByText('Delete Repository?'),
+    ).not.toBeVisible();
 
     // Verify repository no longer appears in the list
-    // Wait for page to load
-    await authenticatedPage.waitForLoadState('networkidle');
-
-    // The deleted repository should not be visible
-    await expect(authenticatedPage.getByText(repo.name)).not.toBeVisible();
+    await repoListLoaded;
+    // Scoped to the list: details-route DOM (breadcrumb, title, modal) can
+    // still be attached right after the redirect and also contains the name.
+    const repoList = authenticatedPage.getByTestId('repository-list-table');
+    await expect(repoList.getByRole('progressbar')).toHaveCount(0);
+    await expect(repoList.getByRole('link', {name: repo.fullName})).toHaveCount(
+      0,
+    );
 
     // Verify via API that repository is actually deleted
     const verifyResponse = await authenticatedRequest.get(
